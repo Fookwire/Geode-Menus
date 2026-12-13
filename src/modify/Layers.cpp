@@ -1,6 +1,6 @@
 #include <Geode/Geode.hpp>
 #include "../SwelvyBG.hpp"
-#include <alphalaneous.alphas_geode_utils/include/ObjectModify.hpp>
+#include <alphalaneous.alphas_geode_utils/ObjectModify.hpp>
 #include <Geode/modify/CreatorLayer.hpp>
 #include <Geode/modify/EditLevelLayer.hpp>
 #include <Geode/modify/GauntletLayer.hpp>
