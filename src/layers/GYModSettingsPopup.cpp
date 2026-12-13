@@ -31,8 +31,10 @@ void GYModSettingsPopup::onApply(CCObject* sender) {
 
 void GYModSettingsPopup::screenshotPopup(CCObject* sender) {
     if (auto node = typeinfo_cast<CCNode*>(sender)) {
-        GYScreenshotPopup::create(node->getID())->show();
-    };
+        if (auto popup = GYScreenshotPopup::create(node->getID())) {
+            popup->show();
+        }
+    }
 }
 
 bool GYModSettingsPopup::init(std::string_view modName, std::string_view modAuthor, std::string_view modID) {
@@ -62,29 +64,31 @@ bool GYModSettingsPopup::init(std::string_view modName, std::string_view modAuth
     contentBox->addChild(scrollbar);
     this->m_mainLayer->addChild(contentBox);
 
+    auto const prefix = fmt::format("{}/", modID);
     for (auto& key : Mod::get()->getSettingKeys()) {
-        if (key.starts_with(fmt::format("{}/", modID))) {
-            SettingNode* node;
-            if (auto sett = Mod::get()->getSetting(key)) {
-                node = sett->createNode(layerSize.width);
-                if (sett->getDescription().has_value()) {
-                    auto menu = node->getChildByType<CCMenu*>(0);
-                    auto btn = menu->getChildByType<CCMenuItemSpriteExtra*>(0);
+        if (!key.starts_with(prefix)) continue;
 
-                    Tags tags;
-                    node->setID(key);
-                    btn->setID(key);
+        auto sett = Mod::get()->getSetting(key);
+        if (!sett) continue;
 
-                    btn->setTarget(node, menu_selector(GYModSettingsPopup::screenshotPopup));
+        SettingNode* node = sett->createNode(layerSize.width);
+        if (!node) continue;
+
+        node->setID(key);
+
+        // Geode v6 settings use geode::Button for the info icon, so swap its
+        // callback to open the layer preview instead of the description popup
+        if (auto btn = node->getDescriptionButton()) {
+            btn->setID(key);
+            btn->setActivateCallback([key](geode::Button*) {
+                if (auto popup = GYScreenshotPopup::create(key)) {
+                    popup->show();
                 }
-            }
-            // else {
-            //     node = UnresolvedCustomSettingNode::create(key, Mod::get(), layerSize.width);
-            // }
-            
-            m_settings.push_back(node);
-            scroll->m_contentLayer->addChild(node);
+            });
         }
+
+        m_settings.push_back(node);
+        scroll->m_contentLayer->addChild(node);
     }
     scroll->m_contentLayer->setLayout(
         ColumnLayout::create()
@@ -95,7 +99,7 @@ bool GYModSettingsPopup::init(std::string_view modName, std::string_view modAuth
             ->setGap(0)
     );
     scroll->m_contentLayer->updateLayout();
-    scroll->moveToTop();
+    scroll->scrollToTop();
 
     auto menu = CCMenu::create();
     menu->setPosition({ 0.f, 0.f });

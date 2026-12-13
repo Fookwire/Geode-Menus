@@ -1,4 +1,12 @@
 # Geodify Changelog
+## v3.1.0
+- Updated to Geode v6.1.0 and Geometry Dash 2.2091
+- Updated dependencies: Node IDs v1.24.0+ and Alpha's Geode Utils v1.3.0-beta.4+
+- Fixed `PlayLayer` for the new 2.2091 `init` signature
+- `UIOptionsLayer` now uses a node modify, since its `init` can no longer be hooked on Windows and iOS
+- Fixed the layer preview button in the Better Settings menu for Geode v6's new settings UI
+- Fixed a few crashes when expected menu nodes are missing
+- Fixed a dangling string in the menu loop music hook
 ## v3.0.4
 - Most likely the last update
 - Thanks everyone for the support but this mod isn't going to be updated to the lastest version of gd after this

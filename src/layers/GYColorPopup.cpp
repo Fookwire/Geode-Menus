@@ -53,18 +53,16 @@ bool GYColorPopup::init() {
     this->m_mainLayer->addChild(contentBox);
 
     for (auto& key : Mod::get()->getSettingKeys()) {
-        if (key.starts_with("color-")) {
-            SettingNode* node;
-            if (auto sett = Mod::get()->getSetting(key)) {
-                node = sett->createNode(layerSize.width);
-            }
-            // else {
-            //     node = UnresolvedCustomSettingNode::create(key, Mod::get(), layerSize.width);
-            // }
-            
-            m_settings.push_back(node);
-            scroll->m_contentLayer->addChild(node);
-        }
+        if (!key.starts_with("color-")) continue;
+
+        auto sett = Mod::get()->getSetting(key);
+        if (!sett) continue;
+
+        SettingNode* node = sett->createNode(layerSize.width);
+        if (!node) continue;
+
+        m_settings.push_back(node);
+        scroll->m_contentLayer->addChild(node);
     }
     scroll->m_contentLayer->setLayout(
         ColumnLayout::create()
@@ -74,7 +72,8 @@ bool GYColorPopup::init() {
             ->setAxisAlignment(AxisAlignment::End)
             ->setGap(0)
     );
-    scroll->moveToTop();
+    scroll->m_contentLayer->updateLayout();
+    scroll->scrollToTop();
 
     auto menu = CCMenu::create();
     menu->setPosition({ 0.f, 0.f });

@@ -42,7 +42,8 @@ jobs:
           bindings: geode-sdk/bindings
           bindings-ref: main
           combine: true
-          sdk: 'nightly'
+          # Keep in sync with the "geode" version in geodeify.json
+          sdk: 'v6.1.0'
           target: ${{ matrix.config.target }}
 
   package:

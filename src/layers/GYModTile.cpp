@@ -8,7 +8,9 @@
 using namespace geode::prelude;
 
 void GYModTile::viewMod(CCObject* sender) {
-    GYModSettingsPopup::create(this->m_modName, this->m_modAuthor, this->m_modID)->show();
+    if (auto popup = GYModSettingsPopup::create(this->m_modName, this->m_modAuthor, this->m_modID)) {
+        popup->show();
+    }
 }
 
 GYModTile* GYModTile::create(std::string_view modID) {
@@ -31,9 +33,15 @@ bool GYModTile::init(std::string_view modID) {
         this->m_modAuthor = "RobTop";
     } else {
         mod = Loader::get()->getLoadedMod(modID);
-        this->m_modID = mod ? mod->getID() : modID;
-        this->m_modName = mod ? mod->getName() : "Unknown Mod";
-        this->m_modAuthor = mod ? ModMetadata::formatDeveloperDisplayString(mod->getDevelopers()) : "Unknown";
+        if (mod) {
+            this->m_modID = std::string(mod->getID());
+            this->m_modName = std::string(mod->getName());
+            this->m_modAuthor = ModMetadata::formatDeveloperDisplayString(mod->getDevelopers());
+        } else {
+            this->m_modID = std::string(modID);
+            this->m_modName = "Unknown Mod";
+            this->m_modAuthor = "Unknown";
+        }
     }
 
     setMouseEnabled(true);

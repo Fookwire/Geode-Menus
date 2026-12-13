@@ -24,7 +24,6 @@
 #include <Geode/modify/SecretLayer4.hpp>
 #include <Geode/modify/SecretLayer5.hpp>
 #include <Geode/modify/SecretRewardsLayer.hpp>
-#include <Geode/modify/UIOptionsLayer.hpp>
 #include <Geode/modify/UIPOptionsLayer.hpp>
 
 using namespace geode::prelude;
@@ -94,8 +93,9 @@ class $modify(MyGauntletLayer, GauntletLayer) {
 
         if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") {
             if (Mod::get()->getSettingValue<bool>("gd/GauntletLayer")) {
-                auto bg = typeinfo_cast<CCNode*>(this->getChildren()->objectAtIndex(0));
-                if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") bg->setVisible(false);
+                if (auto bg = this->getChildByType<CCNode>(0)) {
+                    bg->setVisible(false);
+                }
                 
                 auto swelvyBG = SwelvyBG::create();
                 swelvyBG->setZOrder(-2);
@@ -191,7 +191,9 @@ class $modify(MyGJShopLayer, GJShopLayer) {
                 if (auto bg = this->getChildByID("background")) {
                     bg->setVisible(false);
                 }
-                this->getChildByType<CCSprite>(0)->setVisible(false);
+                if (auto sprite = this->getChildByType<CCSprite>(0)) {
+                    sprite->setVisible(false);
+                }
                 auto swelvyBG = SwelvyBG::create();
                 swelvyBG->setZOrder(-999);
                 this->addChild(swelvyBG);
@@ -340,25 +342,12 @@ class $modify(MyLevelSearchLayer, LevelSearchLayer) {
                     bg->setVisible(false);
                 }
 
-                CCScale9Sprite* levelSearchBg = typeinfo_cast<CCScale9Sprite*>(this->getChildByID("level-search-bg"));
-                levelSearchBg->setColor(ccc3(0, 0, 0));
-                levelSearchBg->setOpacity(85);
-
-                CCScale9Sprite* levelSearchBarBg = typeinfo_cast<CCScale9Sprite*>(this->getChildByID("level-search-bar-bg"));
-                levelSearchBarBg->setColor(ccc3(0, 0, 0));
-                levelSearchBarBg->setOpacity(85);
-
-                CCScale9Sprite* quickSearchBg = typeinfo_cast<CCScale9Sprite*>(this->getChildByID("quick-search-bg"));
-                quickSearchBg->setColor(ccc3(0, 0, 0));
-                quickSearchBg->setOpacity(85);
-
-                CCScale9Sprite* difficultyFiltersBg = typeinfo_cast<CCScale9Sprite*>(this->getChildByID("difficulty-filters-bg"));
-                difficultyFiltersBg->setColor(ccc3(0, 0, 0));
-                difficultyFiltersBg->setOpacity(85);
-
-                CCScale9Sprite* lengthFiltersBg = typeinfo_cast<CCScale9Sprite*>(this->getChildByID("length-filters-bg"));
-                lengthFiltersBg->setColor(ccc3(0, 0, 0));
-                lengthFiltersBg->setOpacity(85);
+                for (auto id : { "level-search-bg", "level-search-bar-bg", "quick-search-bg", "difficulty-filters-bg", "length-filters-bg" }) {
+                    if (auto bgSprite = typeinfo_cast<CCScale9Sprite*>(this->getChildByID(id))) {
+                        bgSprite->setColor(ccc3(0, 0, 0));
+                        bgSprite->setOpacity(85);
+                    }
+                }
 
                 CCNode* searchBar = this->getChildByID("search-bar");
                 if (searchBar) {
@@ -449,7 +438,9 @@ class $modify(MenuLayer) {
             if (Mod::get()->getSettingValue<bool>("gd/MenuLayer")) {
                 if (CCNode* mainmenu = this->getChildByIDRecursive("main-menu-bg")) {
                     if (Mod::get()->getSettingValue<bool>("other/enable-menu-icons")) {
-                        mainmenu->getChildByID("background")->setVisible(false);
+                        if (auto menuBg = mainmenu->getChildByID("background")) {
+                            menuBg->setVisible(false);
+                        }
                     } else {
                         mainmenu->setVisible(false);
                     }
@@ -472,23 +463,22 @@ class $modify(MenuLayer) {
 
 ADD_TAG("gd/PlayLayer");
 class $modify(MyPlayLayer, PlayLayer) {
-	bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-		if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+	bool init(GJGameLevel* level, bool dontCreateObjects) {
+		if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
         if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") {
-            auto bgOn = Mod::get()->getSettingValue<bool>("gd/PlayLayer");
+            if (Mod::get()->getSettingValue<bool>("gd/PlayLayer")) {
+                if (auto mainNode = this->getChildByIDRecursive("main-node")) {
+                    if (auto bg = mainNode->getChildByID("background")) {
+                        bg->setVisible(false);
+                    }
 
-            if (bgOn) {
-                if (auto bg = this->getChildByID("main-node")->getChildByID("background")) {
-                    bg->setVisible(false);
+                    SwelvyBG* swelvyBG = SwelvyBG::create(1.5, 3);
+                    swelvyBG->setZOrder(-5);
+                    swelvyBG->setScale(2);
+                    mainNode->addChild(swelvyBG);
+                    swelvyBG->setPosition(-204, -81);
                 }
-
-                SwelvyBG* swelvyBG = SwelvyBG::create(1.5,3);
-                swelvyBG->setZOrder(-5);
-                
-                swelvyBG->setScale(2);
-                this->getChildByID("main-node")->addChild(swelvyBG);
-                swelvyBG->setPosition(-204,-81);
             }
         }
 
@@ -618,28 +608,26 @@ class $modify(MySecretRewardsLayer, SecretRewardsLayer) {
 };
 
 ADD_TAG("gd/UIOptionsLayer");
-class $modify(MyUIOptionsLayer, UIOptionsLayer) {
-	bool init(bool p0) {
-		if (!UIOptionsLayer::init(p0)) return false;
-
+// UIOptionsLayer::init has no address on Windows/iOS in 2.2091, so this is a node modify instead of a hook
+class $nodeModify(MyUIOptionsLayer, UIOptionsLayer) {
+    void modify() {
         if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") {
             if (Mod::get()->getSettingValue<bool>("gd/UIOptionsLayer")) {
+                auto layer = this->template getChildByType<CCLayer>(0);
+                if (!layer) return;
+
                 int lowestZ = INT_MAX;
-                auto layer = this->getChildByType<CCLayer*>(0);
-                for (auto obj : layer->getChildrenExt<CCNode*>()) {
-                    if (auto node = typeinfo_cast<CCNode*>(obj)) {
-                        lowestZ = std::min(lowestZ, node->getZOrder());
-                    }
+                for (auto node : layer->template getChildrenExt<CCNode>()) {
+                    lowestZ = std::min(lowestZ, node->getZOrder());
                 }
+                if (lowestZ == INT_MAX) lowestZ = 0;
 
                 auto swelvyBG = SwelvyBG::create();
                 swelvyBG->setZOrder(lowestZ - 1);
                 layer->addChild(swelvyBG);
             }
         }
-
-		return true;
-	}
+    }
 };
 
 ADD_TAG("gd/UIPOptionsLayer");
@@ -649,13 +637,14 @@ class $modify(MyUIPOptionsLayer, UIPOptionsLayer) {
 
         if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") {
             if (Mod::get()->getSettingValue<bool>("gd/UIPOptionsLayer")) {
+                auto layer = this->getChildByType<CCLayer>(0);
+                if (!layer) return true;
+
                 int lowestZ = INT_MAX;
-                auto layer = this->getChildByType<CCLayer*>(0);
-                for (auto obj : layer->getChildrenExt<CCNode*>()) {
-                    if (auto node = typeinfo_cast<CCNode*>(obj)) {
-                        lowestZ = std::min(lowestZ, node->getZOrder());
-                    }
+                for (auto node : layer->getChildrenExt<CCNode>()) {
+                    lowestZ = std::min(lowestZ, node->getZOrder());
                 }
+                if (lowestZ == INT_MAX) lowestZ = 0;
 
                 auto swelvyBG = SwelvyBG::create();
                 swelvyBG->setZOrder(lowestZ - 1);
@@ -675,7 +664,7 @@ SET_SWELVY_SPRITE(GDWTLayer, "abb2k.gdwt/GDWTLayer");
 // alphalaneous.random_tab
 
 ADD_TAG("alphalaneous.random_tab/RandomLayer");
-class $nodeModify(MyRandomLayer, RandomLayer) {\
+class $nodeModify(MyRandomLayer, RandomLayer) {
     void modify() {
         if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") {
             if (Mod::get()->getSettingValue<bool>("alphalaneous.random_tab/RandomLayer")) {
@@ -869,7 +858,9 @@ class $nodeModify(MyGDPSHubLayer, GDPSHubLayer) {
             if (Mod::get()->getSettingValue<bool>("lblazen.gdps_hub/GDPSHubLayer")) {
                 if (auto bg = this->getChildByID("background")) {
                     bg->setVisible(false);
-                    this->getChildByID("swelvy-node")->setVisible(false);
+                    if (auto swelvyNode = this->getChildByID("swelvy-node")) {
+                        swelvyNode->setVisible(false);
+                    }
                     SwelvyBG* swelvyBG = SwelvyBG::create();
                     swelvyBG->setZOrder(bg->getZOrder() - 1);
                     this->addChild(swelvyBG);
