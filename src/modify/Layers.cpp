@@ -434,7 +434,6 @@ class $modify(MenuLayer) {
 
 	bool init() {
 		if (!MenuLayer::init()) return false;
-        menuTheme::styleMainMenu(this);
 
 		if (this->getChildByID("SwelvyBG") || this->getChildByID("swelvy-background"_spr)) {
 			return true;

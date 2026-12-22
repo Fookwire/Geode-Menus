@@ -1,108 +1,174 @@
 #include "MenuTheme.hpp"
-#include <Geode/ui/BasedButtonSprite.hpp>
+#include "MenuPalette.hpp"
+#include <Geode/modify/CCLayer.hpp>
+#include <Geode/modify/CCMenu.hpp>
 #include <Geode/modify/CustomListView.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 #include <Geode/modify/GJCommentListLayer.hpp>
 #include <Geode/modify/GJListLayer.hpp>
-#include <Geode/modify/OptionsLayer.hpp>
 
 using namespace geode::prelude;
 
 namespace {
+    using menuTheme::Skin;
     constexpr ccColor3B panel{49, 40, 58};
     constexpr ccColor3B inset{26, 25, 35};
     constexpr ccColor3B search{83, 65, 109};
     constexpr ccColor3B gold{255, 214, 70};
-
     bool useTheme = false;
+    bool wasEnabled = false;
 
-    bool enabled() {
-        return useTheme;
-    }
-
-    void styleButton(ButtonSprite* button) {
-        if (button && button->m_BGSprite && button->m_label) {
-            button->updateBGImage("geode.loader/GE_button_05.png");
-        }
-    }
-
-    void styleButtons(CCNode* menu) {
-        if (!menu) return;
-        for (auto item : CCArrayExt<CCNode*>(menu->getChildren())) {
-            if (auto button = typeinfo_cast<CCMenuItemSpriteExtra*>(item)) {
-                styleButton(typeinfo_cast<ButtonSprite*>(button->getNormalImage()));
+    void paint(CCNode* node, Skin skin) {
+        if (!node || (!typeinfo_cast<CCSprite*>(node) && !typeinfo_cast<CCSpriteBatchNode*>(node))) return;
+        auto original = static_cast<CCGLProgram*>(node->getUserObject("original-program"_spr));
+        if (!useTheme) {
+            if (original) {
+                node->setShaderProgram(original);
+                node->setUserObject("original-program"_spr, nullptr);
             }
+            return;
+        }
+        if (original || !node->getShaderProgram()) return;
+        if (auto program = menuTheme::palette(skin)) {
+            node->setUserObject("original-program"_spr, node->getShaderProgram());
+            node->setShaderProgram(program);
         }
     }
 
-    void tint(CCNode* screen, char const* id, ccColor3B color) {
-        if (auto bg = typeinfo_cast<CCScale9Sprite*>(screen->getChildByID(id))) {
-            bg->setColor(color);
-            bg->setOpacity(255);
+    // Sprite sheets can contain the icon, caption and base in one image.
+    // For composite buttons only change the base, never the text or icon.
+    void styleButton(CCNode* image, Skin skin) {
+        if (!image || typeinfo_cast<CCLabelBMFont*>(image)) return;
+        if (auto button = typeinfo_cast<ButtonSprite*>(image); button && button->m_BGSprite)
+            image = button->m_BGSprite;
+        if (auto nine = typeinfo_cast<CCScale9Sprite*>(image))
+            paint(nine->getChildByType<CCSpriteBatchNode>(0), skin);
+        else
+            paint(image, skin);
+    }
+
+    void styleItem(CCMenu* menu, CCNode* child) {
+        auto item = typeinfo_cast<CCMenuItemSpriteExtra*>(child);
+        if (!item) return; // Leave toggles and their state indicators alone.
+        auto skin = menu->getID() == "main-menu" || menu->getID() == "new-level-menu"
+            || menu->getID() == "profile-menu" ? Skin::Frame : Skin::Button;
+        styleButton(item->getNormalImage(), skin);
+        styleButton(item->getSelectedImage(), skin);
+    }
+
+    void styleMenu(CCMenu* menu) {
+        for (auto child : CCArrayExt<CCNode*>(menu->getChildren())) styleItem(menu, child);
+    }
+
+    struct OriginalColor : CCObject {
+        ccColor3B color;
+        GLubyte opacity;
+    };
+
+    template<class T>
+    void tint(T* node, ccColor3B color, bool opaque = false) {
+        if (!node) return;
+        auto original = static_cast<OriginalColor*>(node->getUserObject("original-color"_spr));
+        if (useTheme) {
+            if (!original) {
+                original = new OriginalColor();
+                original->color = node->getColor();
+                original->opacity = node->getOpacity();
+                node->setUserObject("original-color"_spr, original);
+                original->release();
+            }
+            node->setColor(color);
+            if (opaque) node->setOpacity(255);
+        } else if (original) {
+            node->setColor(original->color);
+            node->setOpacity(original->opacity);
+            node->setUserObject("original-color"_spr, nullptr);
         }
     }
 
     void styleFrame(CCLayerColor* list) {
-        for (auto id : {"left-border", "right-border", "bottom-border", "top-border"}) {
-            if (auto border = typeinfo_cast<CCSprite*>(list->getChildByID(id)))
-                border->setColor({168, 147, 185});
+        if (list->getOpacity()) tint(list, ccColor3B{25, 17, 37});
+        for (auto child : CCArrayExt<CCNode*>(list->getChildren())) {
+            if (typeinfo_cast<CCLabelBMFont*>(child)) continue;
+            paint(child, Skin::Frame);
         }
-        if (auto title = typeinfo_cast<CCLabelBMFont*>(list->getChildByID("title")))
-            title->setColor(gold);
+        tint(typeinfo_cast<CCLabelBMFont*>(list->getChildByID("title")), gold);
+    }
+
+    void styleLayer(CCLayer* layer) {
+        if (auto cell = typeinfo_cast<TableViewCell*>(layer)) {
+            if (auto bg = cell->m_backgroundLayer) {
+                if (auto row = static_cast<CCInteger*>(bg->getUserObject("row-index"_spr)))
+                    tint(bg, row->getValue() % 2 ? panel : ccColor3B{39, 34, 50});
+            }
+            return;
+        }
+        if (auto menu = typeinfo_cast<CCMenu*>(layer)) {
+            styleMenu(menu);
+            return;
+        }
+        if (auto list = typeinfo_cast<GJListLayer*>(layer)) return styleFrame(list);
+        if (auto list = typeinfo_cast<GJCommentListLayer*>(layer)) return styleFrame(list);
+        if (typeinfo_cast<MenuLayer*>(layer)) paint(layer->getChildByID("main-title"), Skin::Title);
+        if (!layer->getParent() || !typeinfo_cast<CCScene*>(layer->getParent())) return;
+        for (auto child : CCArrayExt<CCNode*>(layer->getChildren())) {
+            if (child->getID().ends_with("-corner")) paint(child, Skin::Frame);
+        }
+        menuTheme::apply(layer);
+    }
+
+    void refresh(CCNode* node) {
+        if (!node || typeinfo_cast<GJBaseGameLayer*>(node)) return;
+        if (auto layer = typeinfo_cast<CCLayer*>(node)) styleLayer(layer);
+        if (node->getChildrenCount())
+            for (auto child : CCArrayExt<CCNode*>(node->getChildren())) refresh(child);
     }
 }
 
 $on_mod(Loaded) {
     useTheme = Mod::get()->getSettingValue<bool>("geode-menu-colors");
-    listenForSettingChanges<bool>("geode-menu-colors", [](bool value) { useTheme = value; });
+    listenForSettingChanges<bool>("geode-menu-colors", [](bool value) {
+        wasEnabled = wasEnabled || useTheme;
+        useTheme = value;
+        Loader::get()->queueInMainThread([] { refresh(CCDirector::get()->getRunningScene()); });
+    });
 }
 
-void menuTheme::styleMainMenu(CCNode* screen) {
-    if (!enabled()) return;
-    auto menu = screen->getChildByID("bottom-menu");
-    if (!menu) return;
-    auto item = typeinfo_cast<CCMenuItemSpriteExtra*>(menu->getChildByID("settings-button"));
-    if (!item || !item->getNormalImage()) return;
-
-    auto size = item->getContentSize();
-    auto gear = CircleButtonSprite::createWithSpriteFrameName(
-        "geode.loader/settings.png", 1.f, CircleBaseColor::DarkPurple, CircleBaseSize::Medium
-    );
-    if (!gear || gear->getContentWidth() <= 0.f) return;
-    gear->setScale(size.width / gear->getContentWidth());
-    item->setNormalImage(gear);
-    item->setContentSize(size);
-    gear->setPosition({size.width / 2, size.height / 2});
-}
-
-// Keep the original nodes, hit targets, actions and z-order intact.
-void menuTheme::apply(CCNode* screen) {
-    if (!enabled()) return;
-    tint(screen, "level-search-bg", search);
-    for (auto id : {"level-search-bar-bg", "level-name-background", "description-background"})
-        tint(screen, id, inset);
-    for (auto id : {"quick-search-bg", "difficulty-filters-bg", "length-filters-bg",
-                    "select-background", "title-background"})
-        tint(screen, id, panel);
-    for (auto id : {"quick-search-menu", "search-button-menu", "other-filter-menu"})
-        styleButtons(screen->getChildByID(id));
-}
-
-class $modify(GeodifyOptions, OptionsLayer) {
-    void customSetup() {
-        OptionsLayer::customSetup();
-        if (enabled() && m_mainLayer) {
-            for (auto child : CCArrayExt<CCNode*>(m_mainLayer->getChildren()))
-                if (auto menu = typeinfo_cast<CCMenu*>(child)) styleButtons(menu);
-        }
+// Enter runs after layouts and other mods have populated their buttons.
+// No sprite replacement or repositioning, including the settings gear.
+class $modify(GeodifyMenuEntry, CCLayer) {
+    void onEnter() {
+        CCLayer::onEnter();
+        if (typeinfo_cast<GJBaseGameLayer*>(this)) return;
+        if (useTheme || wasEnabled) styleLayer(this);
     }
 };
+
+// Mods and network-backed lists can insert controls after the menu entered.
+class $modify(GeodifyLateButtons, CCMenu) {
+    void addChild(CCNode* child, int z, int tag) {
+        CCMenu::addChild(child, z, tag);
+        if (useTheme && isRunning()) styleItem(this, child);
+    }
+};
+
+void menuTheme::apply(CCNode* screen) {
+    auto background = [screen](char const* id, ccColor3B color) {
+        tint(typeinfo_cast<CCScale9Sprite*>(screen->getChildByID(id)), color, true);
+    };
+    background("level-search-bg", search);
+    for (auto id : {"level-search-bar-bg", "level-name-background", "description-background"})
+        background(id, inset);
+    for (auto id : {"quick-search-bg", "difficulty-filters-bg", "length-filters-bg",
+                    "select-background", "title-background"})
+        background(id, panel);
+}
 
 class $modify(GeodifyDialogs, FLAlertLayer) {
     void show() {
         // MoreOptionsLayer::init is inlined on some platforms. At show time
         // the game has finished constructing the panel and its controls.
-        if (enabled() && m_mainLayer && (typeid(*this) == typeid(FLAlertLayer) ||
+        if (useTheme && m_mainLayer && (typeid(*this) == typeid(FLAlertLayer) ||
             typeinfo_cast<MoreOptionsLayer*>(this) || typeinfo_cast<VideoOptionsLayer*>(this) ||
             typeinfo_cast<MoreSearchLayer*>(this) || typeinfo_cast<ProfilePage*>(this) ||
             typeinfo_cast<InfoLayer*>(this) || typeinfo_cast<LevelLeaderboard*>(this))) {
@@ -115,45 +181,23 @@ class $modify(GeodifyDialogs, FLAlertLayer) {
                     bg->setColor(ccWHITE);
                 }
             }
-            tint(m_mainLayer, "music-offset-background", inset);
-            tint(m_mainLayer, "custom-song-id-input-bg", inset);
-            tint(m_mainLayer, "icon-background", panel);
-            tint(m_mainLayer, "desc-background", inset);
-            styleButton(m_button1);
-            styleButton(m_button2);
+            for (auto id : {"music-offset-background", "custom-song-id-input-bg", "icon-background", "desc-background"})
+                tint(typeinfo_cast<CCScale9Sprite*>(m_mainLayer->getChildByID(id)), inset, true);
         }
         FLAlertLayer::show();
-    }
-};
-
-class $modify(GeodifyLists, GJListLayer) {
-    bool init(BoomListView* view, char const* title, ccColor4B color, float w, float h, int type) {
-        bool themed = enabled() && color.a != 0;
-        if (themed) color = {25, 17, 37, color.a};
-        if (!GJListLayer::init(view, title, color, w, h, type)) return false;
-        if (themed) styleFrame(this);
-        return true;
-    }
-};
-
-class $modify(GeodifyComments, GJCommentListLayer) {
-    bool init(BoomListView* view, char const* title, ccColor4B color, float w, float h, bool blue) {
-        bool themed = enabled() && color.a != 0;
-        if (themed) color = {26, 25, 35, color.a};
-        if (!GJCommentListLayer::init(view, title, color, w, h, blue)) return false;
-        if (themed) styleFrame(this);
-        return true;
     }
 };
 
 class $modify(GeodifyRows, CustomListView) {
     void loadCell(TableViewCell* cell, int index) {
         CustomListView::loadCell(cell, index);
-        if (cell && cell->m_backgroundLayer && enabled() &&
+        if (cell && cell->m_backgroundLayer &&
             (typeinfo_cast<LevelCell*>(cell) || typeinfo_cast<LevelListCell*>(cell) ||
              typeinfo_cast<GJScoreCell*>(cell) || typeinfo_cast<GJLevelScoreCell*>(cell) ||
              typeinfo_cast<CommentCell*>(cell))) {
-            cell->m_backgroundLayer->setColor(index % 2 ? panel : ccColor3B{39, 34, 50});
+            if (useTheme) refresh(cell);
+            cell->m_backgroundLayer->setUserObject("row-index"_spr, CCInteger::create(index));
+            tint(cell->m_backgroundLayer, index % 2 ? panel : ccColor3B{39, 34, 50});
         }
     }
 };
