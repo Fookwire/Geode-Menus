@@ -18,6 +18,37 @@ namespace {
     bool useTheme = false;
     bool wasEnabled = false;
 
+    // Stop at the closest popup. A mod popup over a supported menu is
+    // still its own UI, as are the editor, vaults and gameplay.
+    bool supported(CCNode* node) {
+        for (; node; node = node->getParent()) {
+            if (typeinfo_cast<FLAlertLayer*>(node)) {
+                return typeid(*node) == typeid(FLAlertLayer) ||
+                    typeinfo_cast<MoreOptionsLayer*>(node) || typeinfo_cast<VideoOptionsLayer*>(node) ||
+                    typeinfo_cast<MoreVideoOptionsLayer*>(node) || typeinfo_cast<MoreSearchLayer*>(node) ||
+                    typeinfo_cast<ProfilePage*>(node) || typeinfo_cast<InfoLayer*>(node) ||
+                    typeinfo_cast<LevelLeaderboard*>(node) || typeinfo_cast<NotificationsPage*>(node) ||
+                    typeinfo_cast<ChallengesPage*>(node) || typeinfo_cast<DailyLevelPage*>(node) ||
+                    typeinfo_cast<MessagesProfilePage*>(node) || typeinfo_cast<MessageThreadsPage*>(node) ||
+                    typeinfo_cast<FRequestProfilePage*>(node) || typeinfo_cast<FriendsProfilePage*>(node) ||
+                    typeinfo_cast<GJMessagePopup*>(node) || typeinfo_cast<GJWriteMessagePopup*>(node) ||
+                    typeinfo_cast<FriendRequestPopup*>(node) || typeinfo_cast<ShareCommentLayer*>(node) ||
+                    typeinfo_cast<SongInfoLayer*>(node) || typeinfo_cast<SongOptionsLayer*>(node);
+            }
+            if (typeinfo_cast<GJDropDownLayer*>(node))
+                return typeinfo_cast<OptionsLayer*>(node) || typeinfo_cast<AccountLayer*>(node) ||
+                    typeinfo_cast<SupportLayer*>(node) || typeinfo_cast<StatsLayer*>(node) ||
+                    typeinfo_cast<AchievementsLayer*>(node) || typeinfo_cast<SongsLayer*>(node);
+            if (typeinfo_cast<CCScene*>(node->getParent()))
+                return typeinfo_cast<MenuLayer*>(node) || typeinfo_cast<CreatorLayer*>(node) ||
+                    typeinfo_cast<GJGarageLayer*>(node) || typeinfo_cast<LevelSelectLayer*>(node) ||
+                    typeinfo_cast<LevelSearchLayer*>(node) || typeinfo_cast<LevelBrowserLayer*>(node) ||
+                    typeinfo_cast<LevelInfoLayer*>(node) || typeinfo_cast<EditLevelLayer*>(node) ||
+                    typeinfo_cast<LevelListLayer*>(node) || typeinfo_cast<LeaderboardsLayer*>(node);
+        }
+        return false;
+    }
+
     void paint(CCNode* node, Skin skin) {
         if (!node || (!typeinfo_cast<CCSprite*>(node) && !typeinfo_cast<CCSpriteBatchNode*>(node))) return;
         auto original = static_cast<CCGLProgram*>(node->getUserObject("original-program"_spr));
@@ -48,16 +79,25 @@ namespace {
     }
 
     void styleItem(CCMenu* menu, CCNode* child) {
-        auto item = typeinfo_cast<CCMenuItemSpriteExtra*>(child);
-        if (!item) return; // Leave toggles and their state indicators alone.
-        auto skin = menu->getID() == "main-menu" || menu->getID() == "new-level-menu"
-            || menu->getID() == "profile-menu" ? Skin::Frame : Skin::Button;
-        styleButton(item->getNormalImage(), skin);
-        styleButton(item->getSelectedImage(), skin);
-    }
-
-    void styleMenu(CCMenu* menu) {
-        for (auto child : CCArrayExt<CCNode*>(menu->getChildren())) styleItem(menu, child);
+        auto const& id = menu->getID();
+        if (id == "socials-menu" || id == "category-menu" || id == "navdot-menu" ||
+            id == "player-menu" || id == "stats-menu" || child->getID().find('/') != std::string::npos) return;
+        bool tab = typeinfo_cast<LeaderboardsLayer*>(menu->getParent()) &&
+            (id == "top-100-menu" || id == "friends-menu" || id == "global-menu" || id == "creators-menu");
+        bool frame = (id == "main-menu" && typeinfo_cast<MenuLayer*>(menu->getParent())) ||
+            id == "new-level-menu" || id == "profile-menu";
+        auto skin = tab ? Skin::Tab : frame ? Skin::Frame : Skin::Button;
+        auto style = [skin](CCMenuItemSpriteExtra* item) {
+            if (!item) return;
+            styleButton(item->getNormalImage(), skin);
+            styleButton(item->getSelectedImage(), skin);
+        };
+        if (auto toggle = typeinfo_cast<CCMenuItemToggler*>(child)) {
+            if (tab) {
+                style(toggle->m_onButton);
+                style(toggle->m_offButton);
+            }
+        } else style(typeinfo_cast<CCMenuItemSpriteExtra*>(child));
     }
 
     struct OriginalColor : CCObject {
@@ -86,34 +126,96 @@ namespace {
         }
     }
 
+    // Some surfaces are tinted white textures, others have the brown or
+    // blue baked in. Handle both without replacing frames or cap insets.
+    void surface(CCNode* node) {
+        if (!node) return;
+        auto normalize = [](auto sprite) {
+            auto c = sprite->getColor();
+            if (!useTheme || c.r != c.b || c.g != c.b) tint(sprite, panel);
+        };
+        if (auto nine = typeinfo_cast<CCScale9Sprite*>(node)) normalize(nine);
+        else if (auto sprite = typeinfo_cast<CCSprite*>(node)) normalize(sprite);
+        styleButton(node, Skin::Surface);
+    }
+
+    void trim(CCNode* root) {
+        for (auto child : CCArrayExt<CCNode*>(root->getChildren())) {
+            auto const& id = child->getID();
+            if (id.ends_with("-corner") || id.ends_with("-art") || id == "top-bar-sprite")
+                paint(child, Skin::Frame);
+            if (auto song = typeinfo_cast<CustomSongWidget*>(child)) surface(song->m_bgSpr);
+            if (auto quest = typeinfo_cast<ChallengeNode*>(child)) surface(quest->getChildByID("background"));
+        }
+    }
+
+    void styleDialog(FLAlertLayer* dialog) {
+        auto root = dialog->m_mainLayer;
+        if (!root) return;
+        auto bg = root->getChildByType<CCScale9Sprite>(0);
+        if (bg && bg->getContentWidth() > 150.f && bg->getContentHeight() > 80.f) surface(bg);
+        trim(root);
+        surface(root->getChildByID("icon-background-border"));
+        for (auto id : {"music-offset-background", "custom-song-id-input-bg", "icon-background", "desc-background"})
+            tint(typeinfo_cast<CCScale9Sprite*>(root->getChildByID(id)), inset, true);
+    }
+
     void styleFrame(CCLayerColor* list) {
         if (list->getOpacity()) tint(list, ccColor3B{25, 17, 37});
         for (auto child : CCArrayExt<CCNode*>(list->getChildren())) {
             if (typeinfo_cast<CCLabelBMFont*>(child)) continue;
-            paint(child, Skin::Frame);
+            if (typeinfo_cast<GJCommentListLayer*>(list)) surface(child);
+            else styleButton(child, Skin::Frame);
         }
         tint(typeinfo_cast<CCLabelBMFont*>(list->getChildByID("title")), gold);
     }
 
-    void styleLayer(CCLayer* layer) {
-        if (auto cell = typeinfo_cast<TableViewCell*>(layer)) {
-            if (auto bg = cell->m_backgroundLayer) {
-                if (auto row = static_cast<CCInteger*>(bg->getUserObject("row-index"_spr)))
-                    tint(bg, row->getValue() % 2 ? panel : ccColor3B{39, 34, 50});
+    void styleCell(TableViewCell* cell) {
+        auto bg = cell->m_backgroundLayer;
+        if (!bg) return;
+        auto row = static_cast<CCInteger*>(bg->getUserObject("row-index"_spr));
+        if (!row) return;
+        tint(bg, row->getValue() % 2 ? panel : ccColor3B{39, 34, 50});
+        auto root = cell->m_mainLayer;
+        if (!root) return;
+        if (typeinfo_cast<CommentCell*>(cell)) {
+            surface(root->getChildByID("background"));
+            tint(typeinfo_cast<CCLabelBMFont*>(root->getChildByID("date-label")), {205,196,222}, true);
+        }
+        if (typeinfo_cast<GJNotificationCell*>(cell)) {
+            for (auto child : root->getChildrenExt()) {
+                auto label = typeinfo_cast<CCLabelBMFont*>(child);
+                if (!label) continue;
+                auto c = label->getColor();
+                if (!useTheme || (c.r < 100 && c.g < 100 && c.b < 100))
+                    tint(label, {205,196,222}, true);
             }
-            return;
         }
+    }
+
+    void styleLayer(CCLayer* layer) {
         if (auto menu = typeinfo_cast<CCMenu*>(layer)) {
-            styleMenu(menu);
+            if (!supported(menu)) return;
+            if (auto song = typeinfo_cast<CustomSongWidget*>(menu->getParent())) surface(song->m_bgSpr);
+            if (auto quest = typeinfo_cast<ChallengeNode*>(menu->getParent())) surface(quest->getChildByID("background"));
+            for (auto child : CCArrayExt<CCNode*>(menu->getChildren())) styleItem(menu, child);
             return;
         }
-        if (auto list = typeinfo_cast<GJListLayer*>(layer)) return styleFrame(list);
-        if (auto list = typeinfo_cast<GJCommentListLayer*>(layer)) return styleFrame(list);
-        if (typeinfo_cast<MenuLayer*>(layer)) paint(layer->getChildByID("main-title"), Skin::Title);
-        if (!layer->getParent() || !typeinfo_cast<CCScene*>(layer->getParent())) return;
-        for (auto child : CCArrayExt<CCNode*>(layer->getChildren())) {
-            if (child->getID().ends_with("-corner")) paint(child, Skin::Frame);
+        if (auto cell = typeinfo_cast<TableViewCell*>(layer)) {
+            if (supported(cell)) styleCell(cell);
+            return;
         }
+        if (auto dialog = typeinfo_cast<FLAlertLayer*>(layer)) {
+            if (supported(dialog)) styleDialog(dialog);
+            return;
+        }
+        if (typeinfo_cast<GJListLayer*>(layer) || typeinfo_cast<GJCommentListLayer*>(layer)) {
+            if (supported(layer)) styleFrame(typeinfo_cast<CCLayerColor*>(layer));
+            return;
+        }
+        if (!typeinfo_cast<CCScene*>(layer->getParent()) || !supported(layer)) return;
+        if (typeinfo_cast<MenuLayer*>(layer)) paint(layer->getChildByID("main-title"), Skin::Title);
+        trim(layer);
         menuTheme::apply(layer);
     }
 
@@ -148,7 +250,7 @@ class $modify(GeodifyMenuEntry, CCLayer) {
 class $modify(GeodifyLateButtons, CCMenu) {
     void addChild(CCNode* child, int z, int tag) {
         CCMenu::addChild(child, z, tag);
-        if (useTheme && isRunning()) styleItem(this, child);
+        if (useTheme && isRunning() && supported(this)) styleItem(this, child);
     }
 };
 
@@ -164,26 +266,10 @@ void menuTheme::apply(CCNode* screen) {
         background(id, panel);
 }
 
+// Some popups override onEnter and bypass the base layer hook.
 class $modify(GeodifyDialogs, FLAlertLayer) {
     void show() {
-        // MoreOptionsLayer::init is inlined on some platforms. At show time
-        // the game has finished constructing the panel and its controls.
-        if (useTheme && m_mainLayer && (typeid(*this) == typeid(FLAlertLayer) ||
-            typeinfo_cast<MoreOptionsLayer*>(this) || typeinfo_cast<VideoOptionsLayer*>(this) ||
-            typeinfo_cast<MoreSearchLayer*>(this) || typeinfo_cast<ProfilePage*>(this) ||
-            typeinfo_cast<InfoLayer*>(this) || typeinfo_cast<LevelLeaderboard*>(this))) {
-            auto bg = m_mainLayer->getChildByType<CCScale9Sprite>(0);
-            if (bg && bg->getContentWidth() > 150.f && bg->getContentHeight() > 80.f) {
-                auto size = bg->getContentSize();
-                if (auto skin = CCSprite::create("geode.loader/GE_square01.png")) {
-                    bg->setSpriteFrame(skin->displayFrame());
-                    bg->setContentSize(size);
-                    bg->setColor(ccWHITE);
-                }
-            }
-            for (auto id : {"music-offset-background", "custom-song-id-input-bg", "icon-background", "desc-background"})
-                tint(typeinfo_cast<CCScale9Sprite*>(m_mainLayer->getChildByID(id)), inset, true);
-        }
+        if ((useTheme || wasEnabled) && supported(this)) styleDialog(this);
         FLAlertLayer::show();
     }
 };
@@ -194,10 +280,12 @@ class $modify(GeodifyRows, CustomListView) {
         if (cell && cell->m_backgroundLayer &&
             (typeinfo_cast<LevelCell*>(cell) || typeinfo_cast<LevelListCell*>(cell) ||
              typeinfo_cast<GJScoreCell*>(cell) || typeinfo_cast<GJLevelScoreCell*>(cell) ||
-             typeinfo_cast<CommentCell*>(cell))) {
-            if (useTheme) refresh(cell);
+             typeinfo_cast<GJNotificationCell*>(cell) || typeinfo_cast<GJMessageCell*>(cell) ||
+             typeinfo_cast<GJRequestCell*>(cell) || typeinfo_cast<GJThreadCell*>(cell) ||
+             typeinfo_cast<StatsCell*>(cell) || typeinfo_cast<AchievementCell*>(cell) ||
+             typeinfo_cast<MapPackCell*>(cell) || typeinfo_cast<CommentCell*>(cell))) {
             cell->m_backgroundLayer->setUserObject("row-index"_spr, CCInteger::create(index));
-            tint(cell->m_backgroundLayer, index % 2 ? panel : ccColor3B{39, 34, 50});
+            if ((useTheme || wasEnabled) && supported(this)) styleCell(cell);
         }
     }
 };

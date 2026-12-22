@@ -39,36 +39,50 @@ namespace menuTheme {
         void main() {
             vec4 texel = texture2D(CC_Texture0, uv);
             vec3 c = texel.rgb / max(texel.a, 0.001);
-            float green = smoothstep(0.035, 0.17, c.g - max(c.r, c.b));
-            float cyan = smoothstep(0.08, 0.32, min(c.g,c.b) - c.r)
-                       * smoothstep(0.42, 0.78, c.g);
+            // A relative mask covers shaded edges as well as saturated lime.
+            // Keep neutral lettering, black outlines and transparent edges intact.
+            float green = smoothstep(0.03, 0.095, c.g - max(c.r, c.b));
             float light = dot(c, vec3(0.25, 0.65, 0.10));
-            vec3 purple = mix(vec3(0.065,0.046,0.10), vec3(0.33,0.255,0.435), light);
-            vec3 gold = mix(vec3(0.89,0.40,0.01), vec3(1.0,0.97,0.22), light);
+            vec3 violet = mix(vec3(0.075,0.055,0.12), vec3(0.35,0.27,0.47), light);
+            vec3 gold = mix(vec3(0.88,0.36,0.01), vec3(1.0,0.96,0.28), light);
             #ifdef FRAME
-                float pink = smoothstep(0.1, 0.32, min(c.r,c.b) - c.g);
-                c = mix(c, purple, max(green, pink));
+                float cyan = smoothstep(0.02, 0.12, min(c.g,c.b) - c.r) * smoothstep(0.54, 0.76, c.g / max(c.b, 0.001));
+                float pink = smoothstep(0.07, 0.18, min(c.r,c.b) - c.g);
+                c = mix(c, violet, max(green, pink));
                 c = mix(c, gold, cyan);
             #elif defined(TITLE)
                 c = mix(c, gold, green);
+            #elif defined(SURFACE) || defined(TAB)
+                // Only used on isolated backgrounds, never on icon artwork.
+                float chroma = max(max(c.r,c.g),c.b) - min(min(c.r,c.g),c.b);
+                vec3 base = mix(vec3(0.075,0.065,0.11), vec3(0.255,0.215,0.305), light);
+                #ifdef TAB
+                    base = mix(base, vec3(0.40,0.34,0.46) * (0.75 + light * 0.4), green);
+                #endif
+                c = mix(c, base, smoothstep(0.01, 0.07, chroma));
             #else
-                c = mix(c, purple * 0.68, green);
+                c = mix(c, violet * 0.66, green);
             #endif
             gl_FragColor = tintColor * vec4(c * texel.a, texel.a);
         }
     )glsl";
 
-    enum class Skin { Button, Frame, Title };
+    enum class Skin { Button, Frame, Title, Surface, Tab };
 
     inline cocos2d::CCGLProgram* palette(Skin skin) {
         using namespace cocos2d;
         auto cache = CCShaderCache::sharedShaderCache();
-        auto key = skin == Skin::Frame ? "omgrod.geodify/frame" :
-                   skin == Skin::Title ? "omgrod.geodify/title" : "omgrod.geodify/button";
+        struct Variant { char const* key; char const* define; };
+        static constexpr Variant variants[] = {
+            {"omgrod.geodify/button", ""},
+            {"omgrod.geodify/frame", "#define FRAME\n"},
+            {"omgrod.geodify/title", "#define TITLE\n"},
+            {"omgrod.geodify/surface", "#define SURFACE\n"},
+            {"omgrod.geodify/tab", "#define TAB\n"},
+        };
+        auto [key, define] = variants[static_cast<unsigned>(skin)];
         if (auto cached = cache->programForKey(key)) return cached;
-
-        std::string source = skin == Skin::Frame ? "#define FRAME\n" :
-                             skin == Skin::Title ? "#define TITLE\n" : "";
+        std::string source = define;
         source += fragment;
         auto program = new CCGLProgram();
         program->autorelease();
