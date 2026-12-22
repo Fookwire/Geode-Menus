@@ -1,12 +1,11 @@
 #include "SwelvyBG.hpp"
 #include "ccTypes.h"
 #include <Geode/loader/Mod.hpp>
-#include <algorithm>
-#include <cctype>
+#include <cmath>
 #include <string>
 #include <random>
 
-bool SwelvyBG::init(float widthmult, float hightmult, float minspeed, float maxspeed) {
+bool SwelvyBG::init(float widthMultiplier, float heightMultiplier) {
     if (!CCNode::init())
         return false;
 
@@ -16,28 +15,7 @@ bool SwelvyBG::init(float widthmult, float hightmult, float minspeed, float maxs
     auto bgType = Mod::get()->getSettingValue<std::string>("background-type");
 
     if (bgType != "Disabled") {
-        auto normalizedBgType = bgType;
-        auto trim = [](std::string& value) {
-            constexpr char whitespace[] = " \t\n\r\f\v";
-            auto begin = value.find_first_not_of(whitespace);
-            if (begin == std::string::npos) {
-                value.clear();
-                return;
-            }
-            auto end = value.find_last_not_of(whitespace);
-            value = value.substr(begin, end - begin + 1);
-        };
-        trim(normalizedBgType);
-        std::transform(normalizedBgType.begin(), normalizedBgType.end(), normalizedBgType.begin(), [](unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
-
-        bool useSapphireBackground =
-            normalizedBgType.find("sapphire") != std::string::npos ||
-            normalizedBgType == "1" ||
-            (!normalizedBgType.empty() && normalizedBgType != "default" && normalizedBgType != "0");
-
-        //log::debug("SwelvyBG background-type='{}' (normalized='{}')", bgType, normalizedBgType);
+        bool useSapphireBackground = bgType == "Sapphire" || bgType == "1";
 
         this->setContentSize(winSize);
         this->setAnchorPoint({ 0.f, 0.f });
@@ -58,9 +36,8 @@ bool SwelvyBG::init(float widthmult, float hightmult, float minspeed, float maxs
             sapphireBg->setPosition({winSize.width / 2, winSize.height / 2});
             this->addChild(sapphireBg);
         } else {
-            //log::info("Default background layers will be used.");
-            std::random_device rd;
-            std::mt19937 gen(rd());
+            static thread_local std::mt19937 gen(std::random_device{}());
+            m_waves.reserve(6);
             std::uniform_int_distribution<> sign(0, 1);
             std::uniform_real_distribution<float> dis(3.f, 9.f);
 
@@ -68,7 +45,6 @@ bool SwelvyBG::init(float widthmult, float hightmult, float minspeed, float maxs
             int idx = 0;
 
             auto createLayer = [&](ccColor3B color, const char* texturePath) {
-                ccColor3B adjustedColor = color;
 
                 float speed = dis(gen);
                 if (sign(gen) == 0) {
@@ -83,22 +59,19 @@ bool SwelvyBG::init(float widthmult, float hightmult, float minspeed, float maxs
                 }
 
                 auto rect = sprite->getTextureRect();
-                sprite->setUserObject("width", CCFloat::create(rect.size.width * widthmult));
-                rect.size = CCSize{winSize.width * widthmult, rect.size.height * hightmult};
+                float period = rect.size.width;
+                if (period <= 0.f) return;
+                rect.size = CCSize{winSize.width * widthMultiplier, rect.size.height * heightMultiplier};
 
                 std::string layerID = fmt::format("layer-{}", idx);
                 sprite->setID(layerID);
                 sprite->getTexture()->setTexParameters(&params);
                 sprite->setTextureRect(rect);
                 sprite->setAnchorPoint({ 0, 1 });
-                sprite->setContentSize({ winSize.width * widthmult, sprite->getContentSize().height });
-                sprite->setColor(adjustedColor);
+                sprite->setColor(color);
                 sprite->setPosition({ 0, y });
-                sprite->schedule(schedule_selector(SwelvyBG::updateSpritePosition));
-                sprite->setUserObject("speed", CCFloat::create(speed));
                 this->addChild(sprite);
-
-                //log::debug("Created layer {} with color ({}, {}, {})", layerID, adjustedColor.r, adjustedColor.g, adjustedColor.b);
+                m_waves.push_back({sprite, period, speed});
 
                 y -= m_obContentSize.height / 6;
                 idx += 1;
@@ -114,49 +87,28 @@ bool SwelvyBG::init(float widthmult, float hightmult, float minspeed, float maxs
             }) {
                 createLayer(layer.first, layer.second);
             }
+            if (!m_waves.empty()) schedule(schedule_selector(SwelvyBG::advanceWaves));
         }
     }
 
     return true;
 }
 
-void SwelvyBG::updateSpritePosition(float dt) {
-    auto speedObj = typeinfo_cast<CCFloat*>(this->getUserObject("speed"));
-    auto widthObj = typeinfo_cast<CCFloat*>(this->getUserObject("width"));
-
-    if (!speedObj || !widthObj) {
-        log::error("Sprite missing required user objects: speed or width");
-        return;
+void SwelvyBG::advanceWaves(float dt) {
+    for (auto const& wave : m_waves) {
+        auto rect = wave.sprite->getTextureRect();
+        // GL_REPEAT wraps in both directions at the original texture width.
+        rect.origin.x = std::fmod(rect.origin.x - wave.speed * dt, wave.period);
+        wave.sprite->setTextureRect(rect);
     }
-
-    float speed = speedObj->getValue();
-    float width = widthObj->getValue();
-
-    auto sprite = typeinfo_cast<CCSprite*>(this);
-    if (!sprite) {
-        log::error("Failed to cast object to CCSprite in updateSpritePosition");
-        return;
-    }
-
-    auto rect = sprite->getTextureRect();
-    float dX = rect.origin.x - speed * dt;
-    if (dX >= std::abs(width)) {
-        dX = 0;
-    }
-
-    rect.origin = CCPoint{ dX, 0 };
-    sprite->setTextureRect(rect);
-
-    // log::debug("Updated sprite {} position: dX={}, speed={}, width={}", sprite->getID(), dX, speed, width);
 }
 
-SwelvyBG* SwelvyBG::create(float widthmult, float hightmult, float minspeed, float maxspeed) {
+SwelvyBG* SwelvyBG::create(float widthMultiplier, float heightMultiplier) {
     auto ret = new SwelvyBG();
-    if (ret->init(widthmult, hightmult, minspeed, maxspeed)) {
+    if (ret->init(widthMultiplier, heightMultiplier)) {
         ret->autorelease();
         return ret;
     }
     delete ret;
-    //log::error("Failed to create SwelvyBG instance");
     return nullptr;
 }

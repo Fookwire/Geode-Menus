@@ -1,3 +1,4 @@
+#include "MenuTheme.hpp"
 #include <Geode/Geode.hpp>
 #include "../SwelvyBG.hpp"
 #include <alphalaneous.alphas_geode_utils/ObjectModify.hpp>
@@ -82,6 +83,7 @@ class $modify(MyEditLevelLayer, EditLevelLayer) {
                 this->addChild(swelvyBG);
             }
         }
+        menuTheme::apply(this);
         return true;
     }
 };
@@ -146,6 +148,7 @@ class $modify(MyGJGarageLayer, GJGarageLayer) {
                 this->addChild(swelvyBG);
             }
 		}
+        menuTheme::apply(this);
 		return true;
 	}
 };
@@ -327,6 +330,7 @@ class $modify(MyLevelListLayer, LevelListLayer) {
             }
         }
 
+        menuTheme::apply(this);
 		return true;
 	}
 };
@@ -368,6 +372,7 @@ class $modify(MyLevelSearchLayer, LevelSearchLayer) {
             }
         }
 
+        menuTheme::apply(this);
 		return true;
 	}
 };
@@ -429,8 +434,9 @@ class $modify(MenuLayer) {
 
 	bool init() {
 		if (!MenuLayer::init()) return false;
+        menuTheme::styleMainMenu(this);
 
-		if (this->getChildByID("SwelvyBG")) {
+		if (this->getChildByID("SwelvyBG") || this->getChildByID("swelvy-background"_spr)) {
 			return true;
 		}
 
@@ -695,7 +701,7 @@ class $nodeModify(ModsLayer) {
     void modify() {
         if (Mod::get()->getSettingValue<std::string>("background-type") != "Disabled") {
                 if (Mod::get()->getSettingValue<bool>("geode.loader/ModsLayer")) {
-                    if (!(Loader::get()->getLoadedMod("geode.loader")->getSettingValue<bool>("enable-geode-theme"))) {
+                    if (Loader::get()->getLoadedMod("geode.loader")->getSettingValue<std::string>("used-theme") != "Geode") {
                         /*
                         GeodeInPauseMenu does this and this only to support that mod
                         https://github.com/hiimjasmine00/GeodeInPauseMenu/blob/1ad050e65ba4d0d06993334d974f126ebef96953/src/classes/ModsLayerWrapper.cpp#L28
@@ -886,10 +892,6 @@ SET_SWELVY(RecommendedLayer, "minemaker0430.gddp_integration/RecommendedLayer", 
 
 ADD_TAG("minemaker0430.gddp_integration/RouletteSafeLayer");
 SET_SWELVY(RouletteSafeLayer, "minemaker0430.gddp_integration/RouletteSafeLayer", "bg");
-
-// omgrod.geodify
-
-ADD_TAG("omgrod.geodify/GYSettingSelectLayer");
 
 // omgrod.thatdarncoin
 

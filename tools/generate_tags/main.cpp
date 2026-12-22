@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <cctype>
+#include <map>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -201,37 +204,46 @@ int main() {
         }
 
 
-        json mergedSettings = json::object();
-
-        bool inserted = false;
-
-
-        for (auto& [key, value] : existingSettings.items()) {
-
-            if (key == "other-title" && !inserted) {
-
-                for (auto& [newKey, newValue] : tagSettings.items()) {
-                    if (!existingSettings.contains(newKey)) {
-                        mergedSettings[newKey] = newValue;
-                    }
-                }
-
-                inserted = true;
-            }
-
-
-            mergedSettings[key] = value;
+        // A title per integration lets Geode collapse and search related switches.
+        std::map<std::string, json> groups;
+        for (auto& [key, value] : tagSettings.items()) {
+            if (existingSettings.contains(key)) continue;
+            auto id = key.substr(0, key.find('/'));
+            auto label = value["name"].get<std::string>();
+            if (label.ends_with("Layer")) label.resize(label.size() - 5);
+            label = std::regex_replace(label, std::regex("([A-Z])([A-Z][a-z])"), "$1 $2");
+            label = std::regex_replace(label, std::regex("([a-z])([A-Z0-9])"), "$1 $2");
+            value["name"] = label;
+            groups[id][key] = value;
         }
 
-
-        if (!inserted) {
-            for (auto& [newKey, newValue] : tagSettings.items()) {
-                if (!existingSettings.contains(newKey)) {
-                    mergedSettings[newKey] = newValue;
-                }
+        json mergedSettings = existingSettings;
+        for (auto& [id, settings] : groups) {
+            auto title = replaceUnderscores(id.substr(id.find('.') + 1));
+            std::replace(title.begin(), title.end(), '-', ' ');
+            for (size_t i = 0; i < title.size(); ++i) {
+                if (!i || title[i - 1] == ' ')
+                    title[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(title[i])));
             }
+            if (id == "geode.loader") title = "Geode";
+            mergedSettings["mod-title-" + id] = {{"type", "title"}, {"name", title}};
+            for (auto& [key, value] : settings.items()) mergedSettings[key] = value;
         }
 
+        for (auto& [key, value] : mergedSettings.items()) {
+            if (!tagSettings.contains(key)) continue;
+            auto owner = key.substr(0, key.find('/'));
+            std::string description = "Replace the background on this screen.";
+            if (owner != "gd") description += " Requires " + owner + ".";
+            for (auto folder : {"", "sapphire/"}) {
+                auto path = std::string("previews/") + folder + key + "Preview.png";
+                if (fs::exists(path)) {
+                    description += std::string("\n\n[") + (*folder ? "Sapphire" : "Default") +
+                        " preview](https://raw.githubusercontent.com/Fookwire/Geode-Menus/master/" + path + ")";
+                }
+            }
+            value["description"] = description;
+        }
 
         json outputData = json::object();
 

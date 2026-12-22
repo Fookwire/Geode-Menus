@@ -5,6 +5,7 @@
 
 using namespace geode::prelude;
 #include "Tags.hpp"
+#include <vector>
 #define SET_SWELVY(layer, setting, backgroundID)\
 class $nodeModify(my##layer, layer) {\
     void modify() {\
@@ -70,11 +71,15 @@ class $nodeModify(my##namespace##layer, namespace::layer) { \
 }
 
 class SwelvyBG : public CCNode {
-protected:
-    bool init(float widthmult, float heightmul, float minspeed, float maxspeed);
-
-    void updateSpritePosition(float dt);
+    struct Wave {
+        Ref<CCSprite> sprite;
+        float period;
+        float speed;
+    };
+    std::vector<Wave> m_waves;
+    bool init(float widthMultiplier, float heightMultiplier);
+    void advanceWaves(float dt);
 
 public:
-    static SwelvyBG* create(float widthmult = 1, float heightmul = 1, float minspeed = -1000, float maxspeed = 10000);
+    static SwelvyBG* create(float widthMultiplier = 1, float heightMultiplier = 1);
 };

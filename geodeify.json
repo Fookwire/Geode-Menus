@@ -13,37 +13,26 @@
     "description": "Converts most backgrounds to Geode's background (SwelvyBG).",
     "early-load": true,
     "resources": {
-        "sprites": [
-            "res/*.png",
-            "res/joke/*.png"
-        ],
+        "sprites": ["res/*.png", "res/joke/*.png"],
         "files": ["res/loops/ninxout.wav"]
     },
     "settings": {
-        "settings-button": {
-            "name": "Open Better Settings",
-            "type": "button",
-            "buttons": {
-                "open": "Open Better Settings Menu"
-            }
+        "appearance-title": {
+            "type": "title",
+            "name": "Appearance"
+        },
+        "geode-menu-colors": {
+            "name": "Geode Menu Colors",
+            "type": "bool",
+            "default": false,
+            "description": "Use dark purple panels and gold accents in supported game menus. Apply, then reopen the menu. Works with backgrounds disabled."
         },
         "background-type": {
             "name": "Background Type",
             "type": "string",
             "one-of": ["Default", "Sapphire", "Disabled"],
-            "default": "Default"
-        },
-        "warning1": {
-            "type": "info",
-            "description": "DO NOT USE THIS GEODE SETTINGS MENU FOR YOUR OWN SAKE. PLEASE USE THE \"BETTER SETTINGS MENU\" ABOVE!"
-        },
-        "warning2": {
-            "type": "info",
-            "description": "IF YOU DECIDE TO SCROLL DOWN, YOU ARE MAKING A HUGE MISTAKE!"
-        },
-        "warning3": {
-            "type": "info",
-            "description": "EVEN IF YOU USE THE SEARCH BAR, SEARCHING FOR SPECIFIC MENUS IS GONNA BE VERY ANNOYING!"
+            "default": "Default",
+            "description": "Choose a background for enabled screens. Reopen the screen after applying changes."
         },
         "menu-loop": {
             "name": "Menu Loop",
@@ -51,52 +40,64 @@
             "type": "bool",
             "default": false
         },
+        "other/enable-menu-icons": {
+            "name": "Keep Menu Ground and Icons",
+            "description": "Keeps the ground and icons visible in MenuLayer.",
+            "type": "bool",
+            "default": false
+        },
+        "external-mods": {
+            "name": "Hide Minecraft Panorama",
+            "description": "Hide the Minecraft panorama when replacing the main menu background.",
+            "type": "bool",
+            "default": false
+        },
         "colour-title": {
             "type": "title",
-            "name": "Color Offset Settings"
+            "name": "Default Background Colors"
         },
         "color-0": {
-            "name": "Color Offset - 1st",
-            "description": "The color offset of the background.",
+            "name": "Top Wave",
+            "description": "Tint this wave in the Default background.",
             "type": "color",
             "default": "#F4D48E"
         },
         "color-1": {
-            "name": "Color Offset - 2nd",
-            "description": "The color offset of the background.",
+            "name": "Second Wave",
+            "description": "Tint this wave in the Default background.",
             "type": "color",
             "default": "#F5AE7D"
         },
         "color-2": {
-            "name": "Color Offset - 3rd",
-            "description": "The color offset of the background.",
+            "name": "Third Wave",
+            "description": "Tint this wave in the Default background.",
             "type": "color",
             "default": "#EC897C"
         },
         "color-3": {
-            "name": "Color Offset - 4th",
-            "description": "The color offset of the background.",
+            "name": "Fourth Wave",
+            "description": "Tint this wave in the Default background.",
             "type": "color",
             "default": "#D56985"
         },
         "color-4": {
-            "name": "Color Offset - 5th",
-            "description": "The color offset of the background.",
+            "name": "Fifth Wave",
+            "description": "Tint this wave in the Default background.",
             "type": "color",
             "default": "#AD5492"
         },
         "color-5": {
-            "name": "Color Offset - 6th",
-            "description": "The color offset of the background.",
+            "name": "Bottom Wave",
+            "description": "Tint this wave in the Default background.",
             "type": "color",
             "default": "#714A9A"
         },
         "gd-title": {
             "type": "title",
-            "name": "Geometry Dash"
+            "name": "Game Screens"
         },
         "gd/MenuLayer": {
-            "name": "Main menu",
+            "name": "Main Menu",
             "description": "MenuLayer",
             "type": "bool",
             "default": true
@@ -108,91 +109,95 @@
             "default": false
         },
         "gd/LoadingLayer": {
-            "name": "Loading screen",
+            "name": "Loading Screen",
             "description": "LoadingLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelSelectLayer": {
-            "name": "Level select menu",
+            "name": "Level Select Menu",
             "description": "LevelSelectLayer",
             "type": "bool",
             "default": true
         },
         "gd/CreatorLayer": {
-            "name": "Creator menu",
+            "name": "Creator Menu",
             "description": "CreatorLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelBrowserLayer": {
-            "name": "Level lists",
+            "name": "Level Browser",
             "description": "LevelBrowserLayer",
             "type": "bool",
             "default": true
         },
         "gd/EditLevelLayer": {
-            "name": "Edit level menu",
+            "name": "Level Editor Menu",
             "description": "EditLevelLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelInfoLayer": {
-            "name": "Play level menu",
+            "name": "Level Details",
             "description": "LevelInfoLayer",
             "type": "bool",
             "default": true
         },
         "gd/GJGarageLayer": {
-            "name": "Icon select menu",
+            "name": "Icon Garage",
             "description": "GJGarageLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelSearchLayer": {
-            "name": "Search filters menu",
+            "name": "Search Filters Menu",
             "description": "LevelSearchLayer",
             "type": "bool",
             "default": true
         },
         "gd/LeaderboardsLayer": {
-            "name": "Leaderboards menu",
+            "name": "Leaderboards Menu",
             "description": "LeaderboardsLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelListLayer": {
-            "name": "Level list menu",
+            "name": "Level List",
             "description": "LevelListLayer",
             "type": "bool",
             "default": true
         },
         "gd/GauntletSelectLayer": {
-            "name": "Gauntlet select menu",
+            "name": "Gauntlet Select Menu",
             "description": "GauntletSelectLayer",
             "type": "bool",
             "default": true
         },
         "gd/GauntletLayer": {
-            "name": "Gauntlet map menu",
+            "name": "Gauntlet Map Menu",
             "description": "GauntletLayer",
             "type": "bool",
             "default": true
         },
+        "secret-title": {
+            "type": "title",
+            "name": "Secrets and Towers"
+        },
         "gd/SecretRewardsLayer": {
-            "name": "Secret chests menu",
+            "name": "Secret Chests Menu",
             "description": "SecretRewardsLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelAreaInnerLayer": {
-            "name": "Tower levels menu",
+            "name": "Tower Levels Menu",
             "description": "LevelAreaInnerLayer",
             "type": "bool",
             "default": true
         },
         "gd/LevelAreaLayer": {
-            "name": "Tower menu",
+            "name": "Tower Menu",
             "description": "LevelAreaLayer",
             "type": "bool",
             "default": true
@@ -227,6 +232,10 @@
             "type": "bool",
             "default": true
         },
+        "shops-title": {
+            "type": "title",
+            "name": "Shops"
+        },
         "gd/GJShopLayer-Normal": {
             "name": "Normal Shop",
             "description": "GJShopLayer-Normal",
@@ -257,6 +266,10 @@
             "type": "bool",
             "default": true
         },
+        "controls-title": {
+            "type": "title",
+            "name": "Controls"
+        },
         "gd/UIOptionsLayer": {
             "name": "Platformer Controls Settings",
             "description": "UIOptionsLayer",
@@ -268,20 +281,6 @@
             "description": "UIPOptionsLayer",
             "type": "bool",
             "default": true
-        },
-        "mods-title": {
-            "type": "title",
-            "name": "Mods Settings"
-        },
-        "other-title": {
-            "type": "title",
-            "name": "Other"
-        },
-        "other/enable-menu-icons": {
-            "name": "Enable Menu Ground + Icons",
-            "description": "Keeps the ground and icons visible in MenuLayer.",
-            "type": "bool",
-            "default": false
         }
     },
     "dependencies": {
